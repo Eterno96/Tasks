@@ -1,0 +1,46 @@
+# --- credentials & secrets (never commit) ---
+.env
+.env.*
+*.pem
+*.key
+*.p12
+client_secret*.json
+client_secrets*.json
+*token*.json
+*credentials*.json
+service-account*.json
+.config/studio-publisher/
+# --- private / large media (lives in media/ or external storage; vault tracks manifests only) ---
+media/
+*.mp4
+*.mov
+*.m4v
+*.mkv
+*.webm
+*.wav
+*.mp3
+*.flac
+*.aac
+*.psd
+*.blend
+# --- model weights ---
+*.safetensors
+*.ckpt
+*.gguf
+*.pt
+*.pth
+*.onnx
+*.bin
+models/
+loras/
+# --- Obsidian per-machine state ---
+vault/.obsidian/workspace*.json
+vault/.obsidian/cache
+vault/.obsidian/plugins/*/data.json
+vault/.trash/
+# --- Python / OS ---
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.DS_Store

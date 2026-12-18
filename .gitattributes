@@ -1,0 +1,3 @@
+# Append-only ledgers merge by union so two agents/machines appending never conflict.
+*.jsonl merge=union
+* text=auto eol=lf
