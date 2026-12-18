@@ -1,0 +1,23 @@
+[project]
+name = "studio-publisher"
+version = "0.1.0"
+description = "Dry-run-first, human-approved publishing pipeline (YouTube Shorts first; TikTok/Instagram adapters planned)."
+requires-python = ">=3.9"
+dependencies = []  # core is stdlib-only so dry runs work anywhere
+
+[project.optional-dependencies]
+youtube = [
+  "google-api-python-client>=2.100",
+  "google-auth>=2.23",
+  "google-auth-oauthlib>=1.1",
+]
+
+[project.scripts]
+studio-publisher = "studio_publisher.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
