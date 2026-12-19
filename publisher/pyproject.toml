@@ -6,6 +6,7 @@ requires-python = ">=3.9"
 dependencies = []  # core is stdlib-only so dry runs work anywhere
 
 [project.optional-dependencies]
+keyring = ["keyring>=24"]
 youtube = [
   "google-api-python-client>=2.100",
   "google-auth>=2.23",

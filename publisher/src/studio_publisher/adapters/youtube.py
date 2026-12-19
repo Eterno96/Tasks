@@ -12,19 +12,24 @@ Facts this relies on (verify against current docs before first live run, see vau
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List, Optional
 
-from .. import config
+from .. import secrets_store
 from ..checks import ERROR, INFO, WARN, Issue
 from ..models import Release
 from .base import PlatformAdapter, UploadResult
 
-# `youtube` (not just youtube.upload) is needed for videos.update used by promote().
-SCOPES = [
-    "https://www.googleapis.com/auth/youtube.upload",
-    "https://www.googleapis.com/auth/youtube",
-    "https://www.googleapis.com/auth/yt-analytics.readonly",
-]
+# Least privilege: three separate grants, each with its own token. Authorize only what you need.
+#   publish   : upload private videos + read-only checks (duplicate scan, post-upload claim/processing status)
+#   analytics : read-only channel analytics
+#   manage    : OPTIONAL. Needed only for promote() via API. By default the human flips visibility in
+#               YouTube Studio, which needs no extra scope and is a stronger approval gate.
+SCOPE_SETS = {
+    "publish": ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"],
+    "analytics": ["https://www.googleapis.com/auth/yt-analytics.readonly"],
+    "manage": ["https://www.googleapis.com/auth/youtube"],
+}
 ANALYTICS_METRICS = "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,likes,comments,shares,subscribersGained"
 
 
@@ -95,7 +100,7 @@ class YouTubeShortsAdapter(PlatformAdapter):
             raise ValueError("visibility must be public or unlisted")
         if not live:
             return {"dry_run": True, "would_set": {"id": remote_id, "privacyStatus": visibility}}
-        yt = self._service("youtube", "v3")
+        yt = self._service("youtube", "v3", "manage")
         cur = yt.videos().list(part="status", id=remote_id).execute()["items"][0]["status"]
         cur["privacyStatus"] = visibility
         cur.pop("publishAt", None)
@@ -105,7 +110,7 @@ class YouTubeShortsAdapter(PlatformAdapter):
     def fetch_analytics(self, remote_id: str, start: str, end: str, *, live: bool) -> Dict[str, Any]:
         if not live:
             return {"dry_run": True}
-        ya = self._service("youtubeAnalytics", "v2")
+        ya = self._service("youtubeAnalytics", "v2", "analytics")
         res = ya.reports().query(ids="channel==MINE", startDate=start, endDate=end,
                                  metrics=ANALYTICS_METRICS, dimensions="video", filters=f"video=={remote_id}").execute()
         cols = [h["name"] for h in res.get("columnHeaders", [])]
@@ -124,29 +129,25 @@ class YouTubeShortsAdapter(PlatformAdapter):
                 for i in items if i["snippet"]["title"].strip().lower() == want]
 
     # ---- live plumbing (untested without credentials) ----
-    def authorize(self, client_secrets: str) -> str:
-        """One-time interactive OAuth (opens a browser). Token is stored outside the repo."""
+    def authorize(self, client_secrets: str, scope_set: str = "publish") -> str:
+        """One-time interactive OAuth for ONE scope set (opens a browser; human only)."""
         from google_auth_oauthlib.flow import InstalledAppFlow  # type: ignore
 
-        creds = InstalledAppFlow.from_client_secrets_file(client_secrets, SCOPES).run_local_server(port=0)
-        p = config.config_dir() / "youtube-token.json"
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(creds.to_json())
-        p.chmod(0o600)
-        return str(p)
+        creds = InstalledAppFlow.from_client_secrets_file(client_secrets, SCOPE_SETS[scope_set]).run_local_server(port=0)
+        return secrets_store.save(f"youtube-{scope_set}", creds.to_json())
 
-    def _service(self, api: str, version: str):
+    def _service(self, api: str, version: str, scope_set: str = "publish"):
         from google.auth.transport.requests import Request  # type: ignore
         from google.oauth2.credentials import Credentials  # type: ignore
         from googleapiclient.discovery import build  # type: ignore
 
-        tok = config.config_dir() / "youtube-token.json"
-        if not tok.is_file():
-            raise RuntimeError(f"no OAuth token at {tok}; run `studio-publisher auth youtube --client-secrets <file>` first")
-        creds = Credentials.from_authorized_user_file(str(tok), SCOPES)
+        raw = secrets_store.load(f"youtube-{scope_set}")
+        if not raw:
+            raise RuntimeError(f"no '{scope_set}' token; human must run `studio-publisher auth youtube --scope-set {scope_set} --client-secrets <file>`")
+        creds = Credentials.from_authorized_user_info(json.loads(raw), SCOPE_SETS[scope_set])
         if creds.expired and creds.refresh_token:
             creds.refresh(Request())
-            tok.write_text(creds.to_json())
+            secrets_store.save(f"youtube-{scope_set}", creds.to_json())
         return build(api, version, credentials=creds, cache_discovery=False)
 
     @staticmethod

@@ -2,6 +2,8 @@
 
 This file is the single source of truth for both agents. `CLAUDE.md` only imports it. Edit here, never fork the rules.
 
+> **Note 2026-12-19:** the production studio is the separate private repo `Eterno96/ai-generation-studio`; its rules take precedence over this file. This repo is a staging area. Do not copy that repo's content here.
+
 ## What this repo is
 - `vault/` — Obsidian vault = the persistent production knowledge base (open `vault/` in Obsidian).
 - `publisher/` — `studio-publisher`, a dry-run-first publishing CLI (YouTube Shorts first).

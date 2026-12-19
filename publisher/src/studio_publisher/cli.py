@@ -94,7 +94,7 @@ def cmd_auth(a) -> int:
     if a.platform != "youtube":
         print("only youtube supports auth", file=sys.stderr)
         return 2
-    print("token saved to", get_adapter("youtube").authorize(a.client_secrets))
+    print("token saved to:", get_adapter("youtube").authorize(a.client_secrets, a.scope_set))
     return 0
 
 
@@ -119,7 +119,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("analytics"); p.add_argument("action", choices=["ingest", "report"])
     p.add_argument("--file"); p.set_defaults(fn=cmd_analytics)
     sub.add_parser("calendar").set_defaults(fn=cmd_calendar)
-    p = sub.add_parser("auth"); p.add_argument("platform"); p.add_argument("--client-secrets", required=True); p.set_defaults(fn=cmd_auth)
+    p = sub.add_parser("auth"); p.add_argument("platform"); p.add_argument("--client-secrets", required=True); p.add_argument("--scope-set", choices=["publish", "analytics", "manage"], default="publish"); p.set_defaults(fn=cmd_auth)
 
     a = ap.parse_args(argv)
     return a.fn(a)
